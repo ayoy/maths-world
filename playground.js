@@ -33,7 +33,7 @@ export function practice(format, level, previous) {
     // Turning a bed swaps its dimensions, so skip both orientations.
     const options = [];
     for (let rows = level === 0 ? 1 : 2; rows <= max; rows++) {
-      for (let cols = 2; cols <= max; cols++) {
+      for (let cols = level === 0 && rows > 1 ? 1 : 2; cols <= max; cols++) {
         if (
           previous?.op === "×" &&
           ((previous.a === rows && previous.b === cols) ||
