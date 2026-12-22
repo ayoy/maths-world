@@ -181,6 +181,11 @@ svg {
   padding: 0.25em 0.8em 0.25em 0.4em;
   z-index: 2;
 }
+/* Anchor the pointer to the ridge, clear of the windmill flag below. */
+#map .area[data-a="area:1"] {
+  translate: -50% -100%;
+  margin-top: calc(1.35% - 12px);
+}
 .area:after {
   content: "";
   position: absolute;
@@ -1159,6 +1164,9 @@ footer {
     padding: 0.1em 0.55em;
     font-size: clamp(11px, 2.8vw, 14px);
     box-shadow: 0 2px var(--ink);
+  }
+  #map .area[data-a="area:1"] {
+    margin-top: 1.35%;
   }
   #map .area svg,
   #map .area::after {
