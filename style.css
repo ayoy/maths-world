@@ -260,6 +260,9 @@ footer {
   color: #746079;
   margin-top: 0.25em;
 }
+footer > .guide + .row {
+  align-items: stretch;
+}
 footer button {
   white-space: nowrap;
 }
