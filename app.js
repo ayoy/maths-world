@@ -1,3 +1,4 @@
+import { captureLine, mountLine } from "./line.js";
 import { games, gameTitle, missionFormat, practice } from "./playground.js";
 import {
   skills,
@@ -2163,6 +2164,7 @@ function render() {
   stopWalk();
   document.documentElement.lang = lang;
   document.title = name();
+  const viewport = captureLine(root);
   root.innerHTML =
     header() +
     (screen === "room"
@@ -2173,6 +2175,7 @@ function render() {
           ? play()
           : village()) +
     (notice ? '<aside class="toast">' + notice + "</aside>" : "");
+  mountLine(root, viewport);
   root.querySelector("#map")?.addEventListener("click", mapClick);
   modal();
 }

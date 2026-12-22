@@ -7,13 +7,14 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  margin: 4.1em 1.4em 2em;
+  margin: 5.9em 1.9em 2em;
   border-bottom: 3px solid var(--ink);
 }
 .hop-track i {
   height: 7px;
   position: relative;
-  border-left: 2px solid var(--ink);
+  width: 0;
+  box-shadow: 0 0 0 1px var(--ink);
 }
 .hop-track i:nth-child(5n + 1) {
   height: 13px;
@@ -34,7 +35,7 @@
 }
 .hop-track strong {
   position: absolute;
-  bottom: 8px;
+  bottom: 1.65em;
   transform: translateX(-50%);
   background: #ffdf80;
   border-radius: 1em;
@@ -45,9 +46,9 @@
   content: "";
   position: absolute;
   left: calc(50% - 6px);
-  bottom: -9px;
+  bottom: -1.65em;
   border: 6px solid transparent;
-  border-top: 8px solid var(--ink);
+  border-top: 1.65em solid var(--ink);
   border-bottom: none;
 }
 .hop-track img {
@@ -95,4 +96,68 @@
 .sum-tower div:first-of-type b {
   color: #6441a5;
   background: #ede5ff;
+}
+
+.question:has(.hop-game) {
+  min-width: 0;
+}
+.hop-window {
+  position: relative;
+  margin-bottom: 0.45em;
+}
+.hop-scroll {
+  overflow-x: auto;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior-x: contain;
+  scrollbar-color: #947ca7 #efe5d7;
+  scrollbar-width: thin;
+}
+.hop-track span em {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #236549;
+  font-size: 0.75em;
+  font-style: normal;
+  white-space: nowrap;
+  padding-bottom: 0.25em;
+}
+.hop-return {
+  position: absolute;
+  top: 0.2em;
+  right: 0.2em;
+  font-size: 0.85em;
+  min-height: 44px;
+}
+.hop-return[hidden] {
+  display: none;
+}
+.hop-return.to-left {
+  left: 0.2em;
+  right: auto;
+}
+.hop-return.to-left::before {
+  content: "←";
+}
+.hop-return:not(.to-left)::after {
+  content: "→";
+}
+
+.hop-scroll:active {
+  cursor: grabbing;
+}
+.hop-track img {
+  pointer-events: none;
+}
+.hop-track small {
+  position: absolute;
+  bottom: 0.25em;
+  transform: translateX(-50%);
+  background: #d5f3e8;
+  border-radius: 1em;
+  padding: 0 0.22em;
+  font-weight: 700;
 }
