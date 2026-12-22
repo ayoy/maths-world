@@ -2579,6 +2579,14 @@ function grassPoint(map, e, target) {
     return { x, y };
 }
 
+function savePlacement() {
+  // Show the accepted spot before the drag transform disappears on the next
+  // paint. The save response still reconciles conflicts and retries as usual.
+  render();
+  sound.play("place");
+  save();
+}
+
 function placeDecoration(index, { x, y }) {
   const spot = decorationSpot(x, y, p.items, index);
   if (index < 0) {
@@ -2586,9 +2594,8 @@ function placeDecoration(index, { x, y }) {
     if (!pay(decoration(kind)[2])) return;
     p.items.push({ ...spot, kind });
   } else Object.assign(p.items[index], { ...spot, stored: false });
-  sound.play("place");
   move = -1;
-  save();
+  savePlacement();
 }
 
 // Keep receiving events outside the button. Small movements still count as taps.
@@ -2658,8 +2665,7 @@ function finishDrag(e) {
     const cell = Number(step.dataset.a.split(":")[1]);
     if (editRoom(p, inside, "move", index, cell)) {
       inside.resting = null;
-      sound.play("place");
-      save();
+      savePlacement();
     }
   }
 }

@@ -1281,7 +1281,9 @@ footer > .guide + .row, .progress {flex-wrap:wrap}
 footer button{padding:.5em}
 }
 
-#map .item, .room-piece:enabled {
+#map .item, .room-stage button.room-piece:enabled {
+  /* Keep placed objects anchored when hover returns after saving. */
+  transform: none;
   transition: none;
   touch-action: none;
   cursor: grab;
