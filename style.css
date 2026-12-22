@@ -1,3 +1,6 @@
+@import "line.css";
+@import "teach.css";
+@import "garden.css";
 * {
   box-sizing: border-box;
 }
@@ -1246,4 +1249,22 @@ footer {
     from { transform: rotate(-15deg); }
     to { transform: rotate(15deg); }
   }
+}
+
+.play-link { background:#e2d5ff; }
+.playground p { text-align:center; margin:1.3em auto; }
+.game-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:1.2em; }
+.game-cards button { flex-direction:column; padding:1.1em .3em; border-radius:26px; box-shadow:var(--shadow); }
+.game-cards button:nth-child(2n) {background:#fff1c6}
+.game-cards button:nth-child(3n+1) {background:#e8ffdd}
+.game-cards svg {width:5em;height:5em}
+.game-cards strong {font-size:1.18em}
+.game-cards span {color:#7556bc; background:#ffffffaf; border-radius:2em; padding:.2em 1em}
+.question:only-child { grid-column:1/-1 }
+@media(max-width:720px){
+.game-cards{grid-template-columns:1fr 1fr;gap:.7em}
+.game-cards svg{width:3.4em;height:3.4em}
+.game-cards strong{font-size:1em}
+footer > .guide + .row, .progress {flex-wrap:wrap}
+footer button{padding:.5em}
 }

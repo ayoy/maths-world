@@ -1,3 +1,4 @@
+import { games, gameTitle, missionFormat, practice } from "./playground.js";
 import {
   skills,
   label,
@@ -178,7 +179,48 @@ const mats = (a, showZero = false) =>
     )
     .join("");
 const m = () => p?.mission;
-const q = () => m()?.q;
+let freeQuestion,
+  levelIndex = 1;
+const free = () => screen === "practice";
+const q = () => (free() ? freeQuestion : m()?.q);
+const tips = (x) => (games[x.format]?.[0]?.tips || explain)(x, t);
+const practiceTitle = () => t("Playground", "Plac zabaw");
+function playground() {
+  const art = [
+    icons[2],
+    icons[3],
+    bunny,
+    icons[1],
+    neighbour(0, 0),
+    neighbour(1, 0),
+  ];
+  return (
+    '<section class="play playground"><div class="progress">' +
+    btn("home", "‹ " + t("Village", "Wioska")) +
+    "<strong>" +
+    practiceTitle() +
+    "</strong></div><p>" +
+    t(
+      "Play as much as you like. Your mission, progress and supplies stay the same.",
+      "Baw się do woli. Misja, postępy i zapasy pozostaną bez zmian.",
+    ) +
+    '</p><div class="game-cards">' +
+    Object.keys(games)
+      .map((f, i) =>
+        btn(
+          "practice:" + f,
+          art[i] +
+            "<strong>" +
+            gameTitle(f, t) +
+            "</strong><span>" +
+            games[f][3] +
+            "</span>",
+        ),
+      )
+      .join("") +
+    "</div></section>"
+  );
+}
 const expr = (x) => x.a + " " + x.op + " " + x.b;
 const toast = (s) => {
   notice = s;
@@ -354,11 +396,10 @@ async function sync(body = null, feedback = null) {
       p &&
       rev === a.rev &&
       a.data &&
-      q() &&
+      m()?.q &&
       a.data.mission
     ) {
-      a.data.mission.q.entry = q().entry;
-      a.data.mission.q.step = q().step;
+      a.data.mission.q = m().q;
     }
     if (!p) outside.feet = { x: 500, y: 395 };
     p = a.data || initial();
@@ -1210,7 +1251,9 @@ function village() {
                 ? t("Let’s go!", "Zaczynamy!")
                 : t("Next mission", "Kolejna misja"),
             "primary",
-          ) + btn("decor", icons[3] + t("Decorate", "Ozdoby"), "decor"),
+          ) +
+            btn("playground", practiceTitle(), "play-link") +
+            btn("decor", icons[3] + t("Decorate", "Ozdoby"), "decor"),
         )) +
     "</footer>"
   );
@@ -1223,7 +1266,12 @@ function next() {
     screen = "village";
     return;
   }
+  const review = p.follow.includes(i);
   a.q = nextExercise(p, i, [0, 3, 1, 0, 2, 0, 1, 3][a.n]);
+  if (!review) {
+    const format = missionFormat(a.q, a.n, p.done);
+    if (format) Object.assign(a.q, { format, mode: 0 });
+  }
 }
 function start(area, focus = -1) {
   move = -1;
@@ -1328,15 +1376,17 @@ function puzzle(x) {
 function play() {
   const a = m(),
     x = q(),
-    e = explain(x, t);
+    e = tips(x);
   const point = x.mode === 3,
     visual = x.mode === 1;
-  const prompt = [
-    t("Find the answer", "Oblicz wynik"),
-    t("Build the number", "Ułóż działanie"),
-    t("Help Pip", "Pomóż Pipi"),
-    t("Help Pip cross the river", "Pomóż Pipi przejść przez rzekę"),
-  ][x.mode];
+  const prompt = x.format
+    ? gameTitle(x.format, t)
+    : [
+        t("Find the answer", "Oblicz wynik"),
+        t("Build the number", "Ułóż działanie"),
+        t("Help Pip", "Pomóż Pipi"),
+        t("Help Pip cross the river", "Pomóż Pipi przejść przez rzekę"),
+      ][x.mode];
   const shown = x.mode !== 2 || x.hint > 0;
   let core =
     (x.mode === 2 ? '<p class="story">' + story(x) + "</p>" : "") +
@@ -1347,7 +1397,8 @@ function play() {
         (x.entry || "?") +
         "</span></div>"
       : '<div class="equation">' + (x.entry || "?") + "</div>");
-  if (visual) core += puzzle(x);
+  if (x.format) core = games[x.format][0].view(x, t);
+  else if (visual) core += puzzle(x);
   if (point)
     core +=
       "<p>" +
@@ -1356,23 +1407,33 @@ function play() {
         "Wskocz na kamień z poprawnym wynikiem.",
       ) +
       "</p>";
-  let pad = point
-    ? row(
-        x.choices.map((v) => btn("answer:" + v, v, "stone")).join(""),
-        "stones",
-      )
-    : '<div class="pad">' +
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, "⌫", 0, "✓"]
-        .map((v) => btn("digit:" + v, v, v === "✓" ? "primary" : ""))
-        .join("") +
-      "</div>";
+  let pad =
+    x.format === "teach"
+      ? ""
+      : point
+        ? row(
+            x.choices.map((v) => btn("answer:" + v, v, "stone")).join(""),
+            "stones",
+          )
+        : '<div class="pad">' +
+          [1, 2, 3, 4, 5, 6, 7, 8, 9, "⌫", 0, "✓"]
+            .map((v) => btn("digit:" + v, v, v === "✓" ? "primary" : ""))
+            .join("") +
+          "</div>";
   return (
     '<section class="play"><div class="progress">' +
-    btn("home", "‹ " + t("Village", "Wioska")) +
-    areas()[a.area] +
-    trail(a) +
-    (a.n + 1) +
-    ' / 8</div><article><div class="question"><h2>' +
+    (free()
+      ? btn("playground", "‹ " + practiceTitle()) +
+        t("Level ", "Poziom ") +
+        (levelIndex + 1) +
+        " / 4" +
+        btn("practice:" + x.format, t("New puzzle", "Nowe zadanie"))
+      : btn("home", "‹ " + t("Village", "Wioska")) +
+        areas()[a.area] +
+        trail(a) +
+        (a.n + 1) +
+        " / 8") +
+    '</div><article><div class="question"><h2>' +
     prompt +
     "</h2>" +
     core +
@@ -1382,7 +1443,7 @@ function play() {
     (x.errors && !x.entry ? t("Try again. ", "Spróbuj jeszcze raz. ") : "") +
     (x.hint
       ? e.slice(0, x.hint).join("<br>")
-      : !p.done
+      : free() || !p.done || x.format
         ? t("Take your time.", "Masz czas.")
         : a.n >= 6 && x.i !== a.focus && !p.easy[a.focus]
           ? t(
@@ -1398,9 +1459,19 @@ function play() {
     pad +
     "</article>" +
     row(
-      btn("ease", t("Easier", "Łatwiej")) +
+      btn(
+        "ease",
+        t("Easier", "Łatwiej"),
+        "",
+        free() && levelIndex === 0 ? "disabled" : "",
+      ) +
         btn("hint", t("Help me", "Podpowiedz mi"), "yellow") +
-        btn("hard", t("Too easy!", "Za łatwe!")) +
+        btn(
+          "hard",
+          t("Too easy!", "Za łatwe!"),
+          "",
+          free() && levelIndex === 3 ? "disabled" : "",
+        ) +
         btn("together", t("Solve together", "Rozwiążmy razem")),
       "tools",
     ) +
@@ -1841,7 +1912,7 @@ function modal() {
           '<input type="file" id="backup" hidden accept=".json,application/json"><p role="alert" id="backup-error"></p>';
       break;
     case "together": {
-      const e = explain(x, t);
+      const e = tips(x);
       html =
         title(t("Solve together", "Rozwiążmy razem")) +
         "<h2>" +
@@ -2096,9 +2167,11 @@ function render() {
     header() +
     (screen === "room"
       ? roomView()
-      : screen === "play" && m()
-        ? play()
-        : village()) +
+      : screen === "playground"
+        ? playground()
+        : free() || (screen === "play" && m())
+          ? play()
+          : village()) +
     (notice ? '<aside class="toast">' + notice + "</aside>" : "");
   root.querySelector("#map")?.addEventListener("click", mapClick);
   modal();
@@ -2106,14 +2179,28 @@ function render() {
 function answer(v) {
   const a = m(),
     x = q();
-  if (+v !== x.ans) {
+  if (+v !== (x.format === "missing" ? x.b : x.ans)) {
     sound.play("retry");
     x.entry = "";
     x.errors++;
-    checkMistake(p, x, +v);
+    if (!free() && !["teach", "missing"].includes(x.format))
+      checkMistake(p, x, +v);
     if (x.reminder) x.hint = Math.max(1, x.hint);
     if (x.errors >= 2) x.hint = Math.min(2, x.hint + 1);
-    save();
+    if (free()) render();
+    else save();
+    return;
+  }
+  if (free()) {
+    sound.play("correct");
+    busy = true;
+    root.inert = true;
+    celebrate(x).then(() => {
+      freeQuestion = practice(x.format, levelIndex);
+      busy = false;
+      root.inert = false;
+      render();
+    });
     return;
   }
   sound.play(a.n === 7 ? "complete" : "correct");
@@ -2209,6 +2296,18 @@ function action(s, keyboard = false) {
       screen = "village";
       move = -1;
       break;
+    case "playground":
+      screen = "playground";
+      break;
+    case "practice":
+      screen = "practice";
+      freeQuestion = practice(v, levelIndex);
+      break;
+    case "game": {
+      const result = games[x.format][0].act(x, v);
+      if (result !== undefined) return answer(result);
+      break;
+    }
     case "go":
       start(!p.done ? 0 : p.stock.indexOf(Math.min(...p.stock)));
       return;
@@ -2238,17 +2337,24 @@ function action(s, keyboard = false) {
       break;
     case "hint":
       x.hint = Math.min(2, x.hint + 1);
-      save();
+      if (free()) render();
+      else save();
       return;
     case "together":
       x.help = true;
       panel = "together";
-      save();
+      if (free()) render();
+      else save();
       return;
     case "ease":
     case "hard": {
       const j = x.i,
         dir = k === "ease" ? -1 : 1;
+      if (free()) {
+        levelIndex = Math.min(3, Math.max(0, levelIndex + dir));
+        freeQuestion = practice(x.format, levelIndex);
+        break;
+      }
       p.shift[j] = Math.max(-2, Math.min(6, p.shift[j] + dir));
       p.easy[j] = dir < 0;
       const candidate = () => generate(p, j, x.mode);
@@ -2392,6 +2498,7 @@ function action(s, keyboard = false) {
           return;
         }
         p.settings = opts;
+        const x = m()?.q;
         if (x && !opts[m().focus].priority) {
           m().manual = false;
           m().op = "";
@@ -2490,7 +2597,15 @@ document.onkeydown = (e) => {
       return;
     }
   }
-  if (busy || dialog.open || screen !== "play" || !q() || q().mode === 3)
+  if (
+    busy ||
+    dialog.open ||
+    (!free() && screen !== "play") ||
+    !q() ||
+    q().mode === 3 ||
+    q().format === "teach" ||
+    (e.key === "Enter" && e.target.closest?.("button"))
+  )
     return;
   if (/^\d$/.test(e.key) || ["Enter", "Backspace"].includes(e.key)) {
     e.preventDefault();

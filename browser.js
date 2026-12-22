@@ -25,7 +25,11 @@ function safe(value, depth = 0) {
     Object.entries(value).every(
       ([key, v]) =>
         !["constructor", "prototype", "__proto__"].includes(key) &&
-        safe(v, depth + 1),
+        (key === "format"
+          ? ["missing", "teach", "pyramid", "line", "garden", "shop"].includes(
+              v,
+            )
+          : safe(v, depth + 1)),
     )
   );
 }
@@ -40,6 +44,10 @@ function validMission(m) {
     skill(m.focus) &&
     skill(q.i) &&
     skills[q.i].op === q.op &&
+    (q.hops === undefined ||
+      (Array.isArray(q.hops) &&
+        q.hops.length <= 110 &&
+        q.hops.every((n) => [1, 5, 10].includes(n)))) &&
     integer(q.mode, 3) &&
     integer(q.a, 1000) &&
     integer(q.b, 1000) &&

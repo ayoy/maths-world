@@ -1,0 +1,98 @@
+.hop-game .equation {
+  font-size: clamp(29px, 3.6vw, 46px);
+  margin: 0.15em auto;
+}
+.hop-track {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin: 4.1em 1.4em 2em;
+  border-bottom: 3px solid var(--ink);
+}
+.hop-track i {
+  height: 7px;
+  position: relative;
+  border-left: 2px solid var(--ink);
+}
+.hop-track i:nth-child(5n + 1) {
+  height: 13px;
+}
+.hop-track b {
+  position: absolute;
+  top: 16px;
+  left: -1px;
+  transform: translateX(-50%);
+  font-style: normal;
+}
+.hop-track span {
+  position: absolute;
+  bottom: 0;
+  border: 3px solid #408e72;
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+.hop-track strong {
+  position: absolute;
+  bottom: 8px;
+  transform: translateX(-50%);
+  background: #ffdf80;
+  border-radius: 1em;
+  padding: 0 0.4em;
+  border: 2px solid var(--ink);
+}
+.hop-track strong::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 6px);
+  bottom: -9px;
+  border: 6px solid transparent;
+  border-top: 8px solid var(--ink);
+  border-bottom: none;
+}
+.hop-track img {
+  position: absolute;
+  width: 2em;
+  bottom: 100%;
+  left: calc(50% - 1em);
+}
+.hop-controls,
+.sum-tower div {
+  display: flex;
+  gap: 0.38em;
+  justify-content: center;
+}
+.hop-controls button {
+  min-width: 44px;
+  padding: 0.3em 0.55em;
+  background: #b6efda;
+}
+.hop-controls button:last-child {
+  background: var(--paper);
+}
+.sum-tower div {
+  margin: 0.4em 0;
+}
+.sum-tower button,
+.sum-tower b {
+  display: grid;
+  place-items: center;
+  font-size: 1.42em;
+  width: min(3.6em, 23vw);
+  min-height: 44px;
+  padding: 0.05em;
+  border: 2px solid var(--ink);
+  border-radius: 0.45em;
+  background-color: #ffdf80;
+}
+.sum-tower button {
+  background: #bfe7ff;
+}
+.sum-tower button[aria-pressed="true"],
+.sum-tower .lit {
+  background: #75e3b2;
+}
+.sum-tower div:first-of-type b {
+  color: #6441a5;
+  background: #ede5ff;
+}
