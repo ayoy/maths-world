@@ -2,6 +2,8 @@ import { captureLine, mountLine } from "./line.js";
 import { games, gameTitle, missionFormat, practice } from "./playground.js";
 import {
   skills,
+  activeSkills,
+  retireZeroTable,
   label,
   initial,
   available,
@@ -21,6 +23,7 @@ import {
   avatar,
   walkingAvatar,
   changeLook,
+  lookValue,
   lookCounts,
   bunny,
   icons,
@@ -57,6 +60,7 @@ import {
   getRoom,
   stand,
   editRoom,
+  discardStored,
   isSeat,
   usePiece,
   isActive,
@@ -404,6 +408,7 @@ async function sync(body = null, feedback = null) {
     }
     if (!p) outside.feet = { x: 500, y: 395 };
     p = a.data || initial();
+    retireZeroTable(p);
     // Repair older villages without charging or removing decorations.
     p.items.forEach((d, i) => {
       if (!d.stored) Object.assign(d, decorationSpot(d.x, d.y, p.items, i));
@@ -939,8 +944,8 @@ function roomView() {
         );
   const hint = inside.arranging
     ? t(
-        "Tap a piece to move, paint or store it.",
-        "Dotknij mebla, żeby go przesunąć, pomalować lub schować.",
+        "Drag furniture to move it. Tap to paint or store it.",
+        "Przeciągnij mebel, by go przesunąć. Dotknij, by go pomalować lub schować.",
       )
     : occupied
       ? sleeping
@@ -963,6 +968,16 @@ function roomView() {
     "</section>"
   );
 }
+function storedCard(action, index, image, name, full = false) {
+  const remove = t("Delete", "Usuń");
+  return (
+    '<div class="stored-card">' +
+    btn(action + ":" + index, image + name, "shop", full ? "disabled" : "") +
+    btn("confirmDiscard:" + index, remove, "danger",
+      'aria-label="' + remove + " · " + name + '"') +
+    "</div>"
+  );
+}
 function roomShop(tab) {
   const room = getRoom(p, inside);
   const full = stand(room) === undefined;
@@ -979,12 +994,7 @@ function roomShop(tab) {
     tab === 3
       ? stored.map((i) => {
           const { kind, color } = room.pieces[i];
-          return btn(
-            "unpack:" + i,
-            furnishing(kind, color) + roomName(kind),
-            "shop",
-            full ? "disabled" : "",
-          );
+          return storedCard("unpack", i, furnishing(kind, color), roomName(kind), full);
         })
       : furniture.flatMap(([en, pl, price], i) => {
           if (Math.min(2, Math.floor(i / 4)) !== tab) return [];
@@ -1667,6 +1677,25 @@ function modal() {
     case "furnish":
       html = roomShop(n);
       break;
+    case "confirmDiscard": {
+      const room = screen === "room";
+      const { kind, color } = room ? getRoom(p, inside).pieces[n] : p.items[n];
+      html =
+        title(t("Delete from storage?", "Usunąć ze schowka?")) +
+        (room ? furnishing(kind, color) : icons[kind]) +
+        "<strong>" + (room ? roomName(kind) : decoration(kind)[1]) + "</strong><p>" +
+        t(
+          "This item will be gone forever. You won’t get the materials back.",
+          "Ten przedmiot zniknie na zawsze. Nie odzyskasz materiałów.",
+        ) +
+        "</p>" +
+        row(
+          btn(room ? "furnish:3" : "decor:4", t("Cancel", "Anuluj"), "primary") +
+            btn("discard:" + n, t("Delete", "Usuń"), "danger"),
+          "wrap",
+        );
+      break;
+    }
     case "piece":
       html = roomPiece(n);
       break;
@@ -1764,7 +1793,7 @@ function modal() {
         n === 4
           ? stored.map((i) => {
               const [kind, name] = decoration(p.items[i].kind);
-              return btn("restore:" + i, icons[kind] + name, "shop");
+              return storedCard("restore", i, icons[kind], name);
             })
           : decorations()
               .slice(n * 4, n * 4 + 4)
@@ -1796,8 +1825,8 @@ function modal() {
               "Dotknij ozdoby ze schowka, by ustawić ją za darmo.",
             )
           : t(
-              "Tap a decoration on the island to move or store it.",
-              "Dotknij ozdoby na wyspie, by ją przesunąć lub schować.",
+              "Drag a decoration to move it. Tap to store it.",
+              "Przeciągnij ozdobę, by ją przesunąć. Dotknij, by ją schować.",
             )) +
         "</p>";
       break;
@@ -1805,13 +1834,15 @@ function modal() {
     case "me":
       html =
         title(t("My character", "Moja postać")) +
-        avatar(p.avatar) +
+        walkingAvatar(p.avatar) +
         row(btn("rename", playerLabel(currentPlayer()) + " ✎", "player-name")) +
         [
           [0, t("Skin", "Skóra")],
           [1, t("Hairstyle", "Fryzura")],
           [4, t("Hair colour", "Kolor włosów")],
-          [2, t("Clothes", "Ubranie")],
+          [2, t("Shirt", "Koszulka")],
+          [5, p.avatar[5] ? t("Skirt", "Spódnica") : t("Pants", "Spodnie")],
+          [6, p.avatar[5] ? t("Skirt colour", "Kolor spódnicy") : t("Pants colour", "Kolor spodni")],
           [3, t("Hat", "Nakrycie głowy")],
         ]
           .map(([i, v]) => {
@@ -1830,7 +1861,7 @@ function modal() {
                 "<b>" +
                 v +
                 " <small>" +
-                ((p.avatar[i] ?? p.avatar[1]) + 1) +
+                (lookValue(p.avatar, i) + 1) +
                 "/" +
                 lookCounts[i] +
                 "</small></b>" +
@@ -2010,9 +2041,10 @@ function modal() {
           "Samodzielne odpowiedzi w ostatnich ćwiczeniach · Priorytet · Maksimum (drugi czynnik dla ×)",
         ) +
         "</p>" +
-        skills
-          .map((s, i) => {
-            const a = p.settings[i],
+        activeSkills
+          .map((i) => {
+            const s = skills[i],
+              a = p.settings[i],
               h = p.history[i];
             return (
               '<div class="setting"><b>' +
@@ -2100,7 +2132,7 @@ function modal() {
         btn("collect", t("Back to the village", "Wróć do wioski"), "primary");
       break;
   }
-  dialog.scrollTop = 0;
+  if (panel !== "me" || !dialog.querySelector(".look")) dialog.scrollTop = 0;
   dialog.innerHTML =
     btn("close", "×", "x", 'aria-label="' + t("Close", "Zamknij") + '"') + html;
   if (!dialog.open) dialog.showModal();
@@ -2161,6 +2193,7 @@ dialog.addEventListener("submit", (e) => {
   }
 });
 function render() {
+  drag = null;
   stopWalk();
   document.documentElement.lang = lang;
   document.title = name();
@@ -2424,6 +2457,15 @@ function action(s, keyboard = false) {
     case "paint":
       if (editRoom(p, inside, "paint", arg, i)) save();
       return;
+    case "discard": {
+      if (panel !== "confirmDiscard" || arg !== i) return;
+      const room = screen === "room";
+      if (!discardStored(p, room ? inside : null, i)) return;
+      panel = room ? "furnish" : "decor";
+      arg = room ? 3 : 4;
+      save();
+      return;
+    }
     case "put-away":
       close();
       if (editRoom(p, inside, "store", i)) save();
@@ -2489,10 +2531,14 @@ function action(s, keyboard = false) {
       if (inputs.some((el) => !el.value || !el.reportValidity())) return;
       if (k === "limits") p.limits = inputs.map((el) => +el.value);
       else {
-        let opts = inputs.map((el, j) => ({
-          max: +el.value,
-          priority: +dialog.querySelector('[data-priority="' + j + '"]').value,
-        }));
+        const opts = p.settings.slice();
+        for (const el of inputs) {
+          const i = el.dataset.max;
+          opts[i] = {
+            max: +el.value,
+            priority: +dialog.querySelector('[data-priority="' + i + '"]').value,
+          };
+        }
         if (!opts.some((o) => o.priority)) {
           dialog.querySelector("#warn").textContent = t(
             "Keep one skill enabled",
@@ -2525,18 +2571,108 @@ function action(s, keyboard = false) {
   }
   render();
 }
+function grassPoint(map, e, target) {
+  const r = map.getBoundingClientRect();
+  const x = ((e.clientX - r.left) * 100) / r.width;
+  const y = ((e.clientY - r.top) * 100) / r.height;
+  if (onGrass(x, y) && !target?.closest("button:not(.item):not(.neighbour)"))
+    return { x, y };
+}
+
+function placeDecoration(index, { x, y }) {
+  const spot = decorationSpot(x, y, p.items, index);
+  if (index < 0) {
+    const kind = -index;
+    if (!pay(decoration(kind)[2])) return;
+    p.items.push({ ...spot, kind });
+  } else Object.assign(p.items[index], { ...spot, stored: false });
+  sound.play("place");
+  move = -1;
+  save();
+}
+
+// Keep receiving events outside the button. Small movements still count as taps.
+let drag;
+document.addEventListener("pointerdown", (e) => {
+  if (busy || drag || !e.isPrimary || e.button !== 0 || move !== -1) return;
+  const el = e.target.closest("#map .item, .room-piece:enabled");
+  if (!el) return;
+  const stage = el.closest("#map, .room-stage");
+  const index = Number(el.dataset.a.split(":")[1]);
+  drag = { el, stage, index, id: e.pointerId, x: e.clientX, y: e.clientY };
+  el.setPointerCapture(e.pointerId);
+});
+
+function floorTarget(stage, e) {
+  for (const step of stage.querySelectorAll(".room-step")) {
+    const r = step.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right &&
+        e.clientY >= r.top && e.clientY <= r.bottom) return step;
+  }
+}
+
+document.addEventListener("pointermove", (e) => {
+  if (drag?.id !== e.pointerId) return;
+  const { el, stage, x, y } = drag;
+  const dx = e.clientX - x, dy = e.clientY - y;
+  if (!drag.active) {
+    if (Math.hypot(dx, dy) < 6) return;
+    stopWalk();
+    drag.active = true;
+    el.classList.add("dragging");
+    stage.classList.add("rearranging");
+  }
+  el.style.transform = `translate(${dx}px, ${dy}px)`;
+  if (stage.id !== "map") {
+    drag.target?.classList.remove("drop-target");
+    drag.target = floorTarget(stage, e);
+    drag.target?.classList.add("drop-target");
+  }
+});
+
+function finishDrag(e) {
+  if (drag?.id !== e.pointerId) return;
+  const { el, stage, index, active, target } = drag;
+  drag = null;
+  if (!active) return;
+  // A captured pointer can still generate a click after release.
+  const suppress = (click) => {
+    if (click.detail) click.stopImmediatePropagation();
+  };
+  document.addEventListener("click", suppress, true);
+  setTimeout(() => document.removeEventListener("click", suppress, true), 0);
+  const hit = stage.id === "map" && e.type === "pointerup"
+    ? document.elementFromPoint(e.clientX, e.clientY)
+    : null;
+  el.style.transform = "";
+  el.classList.remove("dragging");
+  stage.classList.remove("rearranging");
+  target?.classList.remove("drop-target");
+  if (e.type !== "pointerup" || busy || !el.isConnected) return;
+  if (stage.id === "map") {
+    const point = grassPoint(stage, e, hit);
+    if (point && hit && stage.contains(hit)) placeDecoration(index, point);
+  } else {
+    const step = floorTarget(stage, e);
+    if (!step) return;
+    const cell = Number(step.dataset.a.split(":")[1]);
+    if (editRoom(p, inside, "move", index, cell)) {
+      inside.resting = null;
+      sound.play("place");
+      save();
+    }
+  }
+}
+for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+  document.addEventListener(event, finishDrag);
+
 function mapClick(e) {
   e.stopPropagation();
   if (busy) return;
   const map = e.currentTarget;
   if (move !== -1) {
-    const r = map.getBoundingClientRect(),
-      x = ((e.clientX - r.left) * 100) / r.width,
-      y = ((e.clientY - r.top) * 100) / r.height;
-    if (
-      !onGrass(x, y) ||
-      e.target.closest("button:not(.item):not(.neighbour)")
-    ) {
+    const point = grassPoint(map, e, e.target);
+    if (!point) {
       toast(
         t(
           "Choose an open spot on the grass",
@@ -2546,15 +2682,7 @@ function mapClick(e) {
       render();
       return;
     }
-    const spot = decorationSpot(x, y, p.items, move);
-    if (move < 0) {
-      const kind = -move;
-      if (!pay(decoration(kind)[2])) return;
-      p.items.push({ ...spot, kind });
-    } else Object.assign(p.items[move], { ...spot, stored: false });
-    sound.play("place");
-    move = -1;
-    save();
+    placeDecoration(move, point);
     return;
   }
   const el = e.target.closest("[data-a]");

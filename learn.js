@@ -18,6 +18,27 @@ for (const op of ["+", "−", "×"]) {
     skills.push({ op, k, min, max: times ? 12 : k === "basic" ? 20 : 1000 });
   }
 }
+// Skill IDs index saved settings, history and missions. Reserve the old ×0
+// slot so all later tables keep their IDs, including in exported backups.
+const zeroTable = skills.findIndex((s) => s.op === "×" && s.k === 0);
+export const activeSkills = skills.map((_, i) => i).filter((i) => i !== zeroTable);
+
+export function retireZeroTable(p) {
+  p.settings[zeroTable].priority = 0;
+  p.follow = p.follow.filter((i) => i !== zeroTable);
+  if (!available(p).length) p.settings[index("×", 2)].priority = 1;
+  const m = p.mission;
+  if (m?.focus === zeroTable) {
+    const replacement = available(p, "×")[0];
+    m.focus = replacement ?? recommend(p);
+    if (replacement === undefined) {
+      m.manual = false;
+      m.op = "";
+    }
+  }
+  if (m?.q?.i === zeroTable) m.q = nextExercise(p, choose(p, m), 0);
+}
+
 export const label = (i, t) => {
   const { op, k } = skills[i];
   return (
@@ -42,7 +63,7 @@ export const initial = () => ({
   items: [],
   done: 0,
   mission: null,
-  settings: skills.map(({ max }) => ({ max, priority: 1 })),
+  settings: skills.map(({ max }, i) => ({ max, priority: i === zeroTable ? 0 : 1 })),
   history: skills.map(() => []),
   limits: [...defaults],
   easy: skills.map(() => false),
@@ -98,9 +119,7 @@ export function record(p, i, score, rounded = false) {
   if (score < 1 && !p.follow.includes(i)) p.follow.push(i);
 }
 export function available(p, op = "") {
-  return skills
-    .map((_, i) => i)
-    .filter((i) => p.settings[i].priority && (!op || skills[i].op === op));
+  return activeSkills.filter((i) => p.settings[i].priority && (!op || skills[i].op === op));
 }
 // Each row links a warm-up, an objective and an optional transfer.
 const routes = [];

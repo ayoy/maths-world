@@ -263,6 +263,7 @@ footer {
   color: #746079;
   margin-top: 0.25em;
 }
+.room > .row,
 footer > .guide + .row {
   align-items: stretch;
 }
@@ -640,8 +641,13 @@ dialog:has(.look) .row {
   margin: 0.4em auto;
 }
 dialog:has(.look) > svg {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
   margin: 0.3em auto;
-  width: clamp(94px, 17svh, 150px);
+  width: 100%;
+  height: clamp(106px, 19svh, 170px);
 }
 .player-row {
   border-bottom: 1px solid #553e5030;
@@ -670,6 +676,12 @@ dialog:has(.save-settings) {
   gap: 0.8em;
   margin: 1em auto;
 }
+.stored-card {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: .6em;
+}
+.stored-card .danger {padding: .4em; font-size: .9em;}
 .catalog .shop, .upgrade .shop {
   min-width: 0;
   padding: 0.55em 0.2em;
@@ -1267,4 +1279,30 @@ footer {
 .game-cards strong{font-size:1em}
 footer > .guide + .row, .progress {flex-wrap:wrap}
 footer button{padding:.5em}
+}
+
+#map .item, .room-piece:enabled {
+  transition: none;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#map .dragging, .room-stage .dragging {
+  z-index: 999 !important;
+  cursor: grabbing;
+  transition: none;
+  opacity: .8;
+}
+.rearranging .dragging, .room-stage .dragging svg * {
+  pointer-events: none;
+}
+.room-stage.rearranging .room-step {
+  border-radius: 50%;
+  border: 2px dashed var(--ink);
+  background: #fff9;
+}
+.room-stage.rearranging .drop-target {
+  background: #75e3b2;
+  border-style: solid;
 }

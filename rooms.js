@@ -68,6 +68,21 @@ export function usePiece(p, visit, index) {
   return editRoom(p, visit, "toggle", index);
 }
 
+export function discardStored(p, visit, index) {
+  if (!Number.isInteger(index) || index < 0) return false;
+  if (visit) {
+    if (p.plots[visit.plot]?.type !== visit.type || visit.selection) return false;
+    const { pieces } = getRoom(p, visit);
+    if (pieces[index]?.cell !== null) return false;
+    pieces.splice(index, 1);
+    if (visit.resting > index) visit.resting--;
+  } else {
+    if (!p.items[index]?.stored) return false;
+    p.items.splice(index, 1);
+  }
+  return true;
+}
+
 // Never create a room or spend materials just by opening a preview.
 export function editRoom(p, visit, action, index, value) {
   const { plot, type } = visit;

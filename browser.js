@@ -68,7 +68,7 @@ function validState(p) {
     safe(p) &&
     integer(p.done) &&
     list(p.stock, 3, (x) => integer(x)) &&
-    [4, 5].includes(p.avatar?.length) &&
+    [4, 5, lookCounts.length].includes(p.avatar?.length) &&
     p.avatar.every((v, i) => integer(v, lookCounts[i] - 1)) &&
     list(
       p.plots,

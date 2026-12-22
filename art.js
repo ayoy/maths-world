@@ -81,17 +81,28 @@ const shirts = [
   "#374564",
   "#fff4db",
 ];
-export const lookCounts = [4, 9, shirts.length, 8, hairColours.length];
+const bottoms = ["#637fc2", ...shirts];
+export const lookCounts = [4, 9, shirts.length, 8, hairColours.length, 2, bottoms.length];
+export function lookValue(v, i) {
+  // Early saves used the hairstyle as the colour and always wore blue pants.
+  return v[i] ?? (i === 4 ? v[1] : 0);
+}
+const skinTone = (v) => ["#ffdbb3", "#e6a87c", "#a76952", "#ffd0b6"][v[0]];
+const legColour = (v) => v[5] ? skinTone(v) : bottoms[lookValue(v, 6)];
+function skirt(v) {
+  return v[5]
+    ? P("M33 87H67L75 100Q50 108 25 100Z", bottoms[v[6]], 2.6) +
+        P("M41 94L39 102M59 94L61 102", "none", 1.8)
+    : "";
+}
 export function changeLook(v, i, step) {
-  // Old saves used the hairstyle as the colour, too.
-  const next = [...v];
-  next[4] ??= v[1];
+  const next = lookCounts.map((_, index) => lookValue(v, index));
   next[i] = (next[i] + step + lookCounts[i]) % lookCounts[i];
   return next;
 }
 export const avatar = (v) => svg(avatarBody(v));
 function avatarBody(v, sleeping = false) {
-  const [skin, hair, dress, hat, colour = hair] = v,
+  const [, hair, dress, hat, colour = hair] = v,
     h = hairColours[colour];
   const back =
     hair < 4
@@ -104,7 +115,7 @@ function avatarBody(v, sleeping = false) {
   return (
     back +
     P("M21 98Q22 73 50 73T79 98Z", shirts[dress]) +
-    C(50, 50, 37, ["#ffdbb3", "#e6a87c", "#a76952", "#ffd0b6"][skin], 3, 34) +
+    C(50, 50, 37, skinTone(v), 3, 34) +
     P(
       [
         "M12 46Q13 7 50 8T88 44Q68 46 53 24Q35 45 12 46Z",
@@ -146,10 +157,10 @@ function avatarBody(v, sleeping = false) {
 }
 // A full-body version of the saved avatar, anchored at the soles.
 export function walkingAvatar(v) {
-  const skin = ["#ffdbb3", "#e6a87c", "#a76952", "#ffd0b6"][v[0]];
+  const skin = skinTone(v);
   const leg = (x) =>
     P("M" + x + " 92v18", "none", 13) +
-    P("M" + x + " 92v18", "none", 8).replace("path", 'path stroke="#637fc2"') +
+    P("M" + x + " 92v18", "none", 8).replace("path", 'path stroke="' + legColour(v) + '"') +
     C(x, 111, 10, cream, 2.7, 6);
   const arm = (x) =>
     P("M" + x + " 70v15", "none", 12) +
@@ -166,10 +177,11 @@ export function walkingAvatar(v) {
         "stride-body",
         G(
           0,
-          4,
+          0,
           1,
           group("arm-left", arm(28)) +
             group("arm-right", arm(72)) +
+            skirt(v) +
             P("M31 92L33 69Q50 55 67 69L69 92Q50 98 31 92Z", shirts[v[2]], 3) +
             G(8, -2, 0.84, avatarBody(v)),
         ),
@@ -1113,9 +1125,10 @@ const frame = (color) =>
 function seated(v) {
   return (
     C(50, 65, 27, "#49263840", 0, 6) +
-    P("M33 59L44 59V76H33ZM56 59H67V76H56Z", "#557cbc", 2) +
+    P("M33 59L44 59V76H33ZM56 59H67V76H56Z", legColour(v), 2) +
     C(37, 76, 8, cream, 2, 5) +
     C(63, 76, 8, cream, 2, 5) +
+    G(0, -31, 1, skirt(v)) +
     P("M28 58Q30 34 50 34Q70 34 72 58Q50 68 28 58Z", shirts[v[2]], 2) +
     G(17, -4, 0.66, avatarBody(v))
   );
