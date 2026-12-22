@@ -162,9 +162,20 @@ export function clearPath(a, b, boxes) {
 
 export const strideDistance = (a, b) =>
   Math.hypot(b.x - a.x, (b.y - a.y) * 1.3);
-export function walkRoute(start, end, boxes) {
-  if (clearPath(start, end, boxes)) return [end];
-  // Shortest visible path via the corners of up to 15 pieces.
+export function walkRoute(start, end, boxes, onLand = null) {
+  function visible(a, b) {
+    if (!clearPath(a, b, boxes)) return false;
+    if (!onLand) return true;
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (!onLand({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }))
+        return false;
+    }
+    return true;
+  }
+  if (visible(start, end)) return [end];
+  // Shortest visible path via the corners of the obstacles.
   const nodes = [
     start,
     end,
@@ -190,7 +201,7 @@ export function walkRoute(start, end, boxes) {
     for (let i = 1; i < nodes.length; i++) {
       if (done.has(i)) continue;
       const next = costs[current] + strideDistance(nodes[current], nodes[i]);
-      if (next < costs[i] && clearPath(nodes[current], nodes[i], boxes)) {
+      if (next < costs[i] && visible(nodes[current], nodes[i])) {
         costs[i] = next;
         previous[i] = current;
       }

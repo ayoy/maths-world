@@ -148,8 +148,8 @@ function avatarBody(v, sleeping = false) {
 export function walkingAvatar(v) {
   const skin = ["#ffdbb3", "#e6a87c", "#a76952", "#ffd0b6"][v[0]];
   const leg = (x) =>
-    P("M" + x + " 88v22", "none", 13) +
-    P("M" + x + " 88v22", "none", 8).replace("path", 'path stroke="#637fc2"') +
+    P("M" + x + " 92v18", "none", 13) +
+    P("M" + x + " 92v18", "none", 8).replace("path", 'path stroke="#637fc2"') +
     C(x, 111, 10, cream, 2.7, 6);
   const arm = (x) =>
     P("M" + x + " 70v15", "none", 12) +
@@ -164,10 +164,15 @@ export function walkingAvatar(v) {
       group("leg-right", leg(61)) +
       group(
         "stride-body",
-        group("arm-left", arm(28)) +
-          group("arm-right", arm(72)) +
-          P("M31 92L33 69Q50 55 67 69L69 92Q50 98 31 92Z", shirts[v[2]], 3) +
-          G(8, -2, 0.84, avatarBody(v)),
+        G(
+          0,
+          4,
+          1,
+          group("arm-left", arm(28)) +
+            group("arm-right", arm(72)) +
+            P("M31 92L33 69Q50 55 67 69L69 92Q50 98 31 92Z", shirts[v[2]], 3) +
+            G(8, -2, 0.84, avatarBody(v)),
+        ),
       ),
     "0 -5 100 125",
   );
@@ -670,11 +675,94 @@ function crystalCave() {
   );
 }
 
+// Each quadratic runs from the previous end point to the next cliff bend.
+// Sample the same outline we draw so a tap on the sea never starts a walk.
+const coast = [
+  [11, 215, 147, 187],
+  [146, 91, 291, 116],
+  [396, 41, 516, 110],
+  [627, 53, 748, 120],
+  [880, 95, 886, 188],
+  [1021, 247, 933, 309],
+  [997, 388, 837, 414],
+  [755, 513, 588, 469],
+  [484, 543, 337, 473],
+  [198, 497, 167, 417],
+  [-12, 383, 55, 279],
+];
+const shore = "M55 279" + coast.map((q) => "Q" + q.join(" ")).join("") + "Z";
+const edge = coast.flatMap(([cx, cy, x, y], i) => {
+  const [, , sx, sy] = coast[(i + coast.length - 1) % coast.length];
+  return Array.from({ length: 10 }, (_, j) => {
+    const t = j / 10,
+      u = 1 - t;
+    return {
+      x: u * u * sx + 2 * u * t * cx + t * t * x,
+      y: u * u * sy + 2 * u * t * cy + t * t * y,
+    };
+  });
+});
+export function onIsland({ x, y }) {
+  let land = false,
+    prev = edge.at(-1);
+  for (const point of edge) {
+    if (
+      prev.y > y !== point.y > y &&
+      x < ((prev.x - point.x) * (y - point.y)) / (prev.y - point.y) + point.x
+    )
+      land = !land;
+    prev = point;
+  }
+  return land;
+}
+
+// Feet stop near each entrance, leaving the animal or doorway visible.
+export const villageStops = {
+  plot: [
+    { x: 370, y: 375 },
+    { x: 449, y: 313 },
+    { x: 721, y: 374 },
+  ],
+  friend: [
+    { x: 149, y: 311 },
+    { x: 342, y: 449 },
+    { x: 520, y: 397 },
+  ],
+  area: [
+    { x: 271, y: 236 },
+    { x: 406, y: 179 },
+    { x: 809, y: 254 },
+  ],
+};
+const baseBox = (x, y, w, h) => ({
+  left: x - w,
+  right: x + w,
+  top: y - h,
+  bottom: y + h,
+});
+export const villageBases = [
+  ...plots.map(([x, y]) => baseBox(x * 10, y * 5.5 - 11, 68, 57)),
+  ...residents.map(([x, y]) => baseBox(x * 10, y * 5.5 + 18, 33, 22)),
+  ...islandTrees.map(([x, y, s]) =>
+    baseBox(x + 50 * s, y + 83 * s, 19 * s, 11 * s),
+  ),
+  baseBox(494, 112, 112, 33),
+  baseBox(812, 177, 71, 44),
+];
+
+// Flowers and bridges can be crossed. Give tall decorations and water space.
+export function decorationBases(items) {
+  return items
+    .filter(
+      (d) =>
+        !d.stored && [4, 5, 6, 10, 12, 13, 14, 15, 16, 17].includes(d.kind),
+    )
+    .map((d) => baseBox(d.x * 10, d.y * 5.5 + 13, 22, 14));
+}
+
 export function island() {
   let scene =
     '<defs><linearGradient id="land" x2="0" y2="1"><stop stop-color="#dbf29c"/><stop offset="1" stop-color="#91dca2"/></linearGradient></defs>';
-  const shore =
-    "M55 279Q11 215 147 187Q146 91 291 116Q396 41 516 110Q627 53 748 120Q880 95 886 188Q1021 247 933 309Q997 388 837 414Q755 513 588 469Q484 543 337 473Q198 497 167 417Q-12 383 55 279Z";
   scene +=
     G(0, 35, 1, P(shore, "#62b9c9", 0)) +
     G(0, 20, 1, P(shore, "#f5ba7a", 4)) +
@@ -692,9 +780,17 @@ export function island() {
     "none",
     30,
   ).replace("path", 'path stroke="#ffe2a6"');
-  scene += highlands() + crystalCave();
-  for (const [x, y, z, c] of islandTrees)
-    scene += G(x, y, z, tree(c ? "#ffb3c2" : undefined));
+  scene +=
+    '<g data-area="1">' +
+    highlands() +
+    '</g><g data-area="2">' +
+    crystalCave() +
+    "</g>";
+  for (const [x, y, z, c] of islandTrees) {
+    const drawing = G(x, y, z, tree(c ? "#ffb3c2" : undefined));
+    scene +=
+      x < 360 && y < 200 ? '<g data-area="0">' + drawing + "</g>" : drawing;
+  }
   // Keep the fixed flowers on grass outside both the empty plot outlines
   // and the larger building silhouettes, including their ground shadows.
   for (const [x, y, scale] of [

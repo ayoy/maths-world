@@ -101,7 +101,6 @@ footer {
   margin: 1rem 2.4vw 0;
 }
 header > button,
-.child,
 .plot,
 .item {
   background: none;
@@ -160,12 +159,15 @@ svg {
       0/187px 93px;
 }
 #map {
+  cursor: pointer;
+  touch-action: manipulation;
   position: relative;
   width: min(99vw, 123vh, 1230px);
   aspect-ratio: 1000/550;
   isolation: isolate;
 }
 #map > svg {
+  pointer-events: none;
   width: 100%;
   display: block;
 }
@@ -208,15 +210,18 @@ svg {
   margin-top: -3%;
 }
 .plot svg,
-.child svg,
 .item svg {
   width: 100%;
   filter: drop-shadow(0 5px 1px #506f6436);
 }
-.child {
-  width: 8%;
-  z-index: 1;
+#map .walker {
+  z-index: 5;
+  filter: drop-shadow(0 2px 1px #4c354333);
 }
+#map .walker.placing { opacity: .35; }
+#map [data-area] { pointer-events: visiblePainted; }
+#map .destination {filter: drop-shadow(0 0 5px white) drop-shadow(0 0 7px #ffcf52);}
+#map .walk-marker {z-index: 4;}
 .item {
   width: 6%;
   min-height: 0;

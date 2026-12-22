@@ -24,6 +24,10 @@ import {
   icons,
   building,
   island,
+  villageBases,
+  decorationBases,
+  villageStops,
+  onIsland,
   residents,
   plots,
   onGrass,
@@ -356,6 +360,7 @@ async function sync(body = null, feedback = null) {
       a.data.mission.q.entry = q().entry;
       a.data.mission.q.step = q().step;
     }
+    if (!p) outside.feet = { x: 500, y: 395 };
     p = a.data || initial();
     // Repair older villages without charging or removing decorations.
     p.items.forEach((d, i) => {
@@ -701,28 +706,35 @@ function walkTo(point, index, keyboard = false) {
     : point;
   const route = walkRoute(inside.feet, target, boxes);
   if (!route.length) return;
+  const destination = piece
+    ? root.querySelector('[data-a="use:' + index + '"]')
+    : null;
+  travel(inside, actor, route, walkerStyle, destination, () => {
+    if (piece) finishUse(index, keyboard);
+  });
+}
+function travel(location, actor, route, style, destination, arrive) {
+  stopWalk();
+  const target = route.at(-1);
   const finish = () => {
     stopWalk();
-    inside.feet = target;
-    actor.style.cssText = walkerStyle(target);
-    if (piece) finishUse(index, keyboard);
+    location.feet = target;
+    actor.style.cssText = style(target);
+    arrive();
   };
   if (
     matchMedia("(prefers-reduced-motion: reduce)").matches ||
-    strideDistance(inside.feet, target) < 1
+    strideDistance(location.feet, target) < 1
   ) {
     finish();
     return;
   }
   actor.classList.add("striding");
-  if (piece)
-    root
-      .querySelector('[data-a="use:' + index + '"]')
-      ?.classList.add("destination");
+  if (destination) destination.classList.add("destination");
   else {
     const marker = document.createElement("span");
     marker.className = "walk-marker";
-    marker.style.cssText = walkerStyle(target);
+    marker.style.cssText = style(target);
     actor.before(marker);
   }
   let previous = performance.now();
@@ -730,16 +742,16 @@ function walkTo(point, index, keyboard = false) {
     let remaining = Math.min(60, Math.max(0, time - previous)) * 0.46;
     previous = time;
     while (route.length) {
-      const a = inside.feet,
+      const a = location.feet,
         b = route[0];
       const length = strideDistance(a, b);
       if (length <= remaining) {
         remaining -= length;
-        inside.feet = route.shift();
+        location.feet = route.shift();
       } else {
         const t = remaining / length;
-        inside.feet = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-        actor.style.cssText = walkerStyle(inside.feet);
+        location.feet = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        actor.style.cssText = style(location.feet);
         actor.classList.toggle("west", b.x < a.x);
         walkFrame = requestAnimationFrame(advance);
         return;
@@ -1029,6 +1041,65 @@ function roomPiece(index) {
   );
 }
 
+const outside = { feet: { x: 500, y: 395 } };
+function islandStyle({ x, y }) {
+  return `left:${x / 10}%;top:${y / 5.5}%;width:${6.1 + y / 220}%`;
+}
+function villageWalk(map, event, button) {
+  const area = event.target.closest("[data-area]");
+  const key = area ? "area:" + area.dataset.area : button?.dataset.a;
+  const [kind, i] = key?.split(":") ?? [];
+  const stop = villageStops[kind]?.[i];
+  if (key && !stop) return false;
+  const actor = map.querySelector(".walker");
+  let target = stop;
+  if (!stop) {
+    const r = map.getBoundingClientRect();
+    target = {
+      x: ((event.clientX - r.left) * 1000) / r.width,
+      y: ((event.clientY - r.top) * 550) / r.height,
+    };
+    if (!onIsland(target)) return true;
+    // Keep scenery tappable even when the player is standing in front of it.
+    const bounds = actor.getBoundingClientRect();
+    if (
+      !walkFrame &&
+      event.clientX >= bounds.left &&
+      event.clientX <= bounds.right &&
+      event.clientY >= bounds.top &&
+      event.clientY <= bounds.bottom
+    ) {
+      action("me");
+      return true;
+    }
+    // A trunk or a plot rim may extend beyond the painted button.
+    for (const box of villageBases) {
+      if (!clearPath(target, target, [box])) target.y = box.bottom + 1;
+    }
+  }
+  // A player can surround a destination with decorations. Keep it reachable
+  // even when a route avoiding every player-placed object is impossible.
+  const decor = decorationBases(p.items).filter(
+    (box) =>
+      clearPath(outside.feet, outside.feet, [box]) &&
+      clearPath(target, target, [box]),
+  );
+  let route = walkRoute(
+    outside.feet,
+    target,
+    villageBases.concat(decor),
+    onIsland,
+  );
+  if (!route.length && decor.length)
+    route = walkRoute(outside.feet, target, villageBases, onIsland);
+  if (!route.length) return true;
+  const destination = stop ? map.querySelector('[data-a="' + key + '"]') : null;
+  travel(outside, actor, route, islandStyle, destination, () => {
+    if (stop) action(key, event.detail === 0);
+  });
+  return true;
+}
+
 function village() {
   const a = m(),
     first = !p.done;
@@ -1063,12 +1134,14 @@ function village() {
       );
     })
     .join("");
-  map += btn(
-    "me",
-    avatar(p.avatar),
-    "child",
-    pos(50, 65) + ' aria-label="' + t("My character", "Moja postać") + '"',
-  );
+  map +=
+    '<div class="walker' +
+    (move === -1 ? "" : " placing") +
+    '" aria-hidden="true" style="' +
+    islandStyle(outside.feet) +
+    '">' +
+    walkingAvatar(p.avatar) +
+    "</div>";
   map += neighbours();
   map +=
     p.items
@@ -2027,6 +2100,7 @@ function render() {
         ? play()
         : village()) +
     (notice ? '<aside class="toast">' + notice + "</aside>" : "");
+  root.querySelector("#map")?.addEventListener("click", mapClick);
   modal();
 }
 function answer(v) {
@@ -2341,10 +2415,11 @@ function action(s, keyboard = false) {
   }
   render();
 }
-document.addEventListener("click", (e) => {
+function mapClick(e) {
+  e.stopPropagation();
   if (busy) return;
-  const map = e.target.closest("#map");
-  if (map && move !== -1) {
+  const map = e.currentTarget;
+  if (move !== -1) {
     const r = map.getBoundingClientRect(),
       x = ((e.clientX - r.left) * 100) / r.width,
       y = ((e.clientY - r.top) * 100) / r.height;
@@ -2372,6 +2447,11 @@ document.addEventListener("click", (e) => {
     save();
     return;
   }
+  const el = e.target.closest("[data-a]");
+  if (!villageWalk(map, e, el) && el) action(el.dataset.a, e.detail === 0);
+}
+document.addEventListener("click", (e) => {
+  if (busy) return;
   const el = e.target.closest("[data-a]");
   const stage = e.target.closest(".room-stage");
   if (
