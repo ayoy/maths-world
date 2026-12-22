@@ -1,3 +1,4 @@
+import { destination, link } from "./navigation.js";
 import { captureLine, mountLine } from "./line.js";
 import { games, gameTitle, missionFormat, practice } from "./playground.js";
 import {
@@ -417,9 +418,11 @@ async function sync(body = null, feedback = null) {
     players = a.players;
     localStorage.mathsPlayer = id;
     pending = null;
-    if (screen === "room" && p.plots[inside.plot]?.type !== inside.type)
+    if ((screen === "room" && p.plots[inside.plot]?.type !== inside.type) ||
+        (screen === "play" && !m())) {
       screen = "village";
-    if (screen === "play" && !m()) screen = "village";
+      replaceView = true;
+    }
     busy = false;
     root.inert = false;
     dialog.inert = false;
@@ -1598,6 +1601,7 @@ function trail(a) {
 }
 
 function modal() {
+  recordView();
   updateAmbience();
   if (!panel || panel === "retry") return;
   const n = arg,
@@ -2192,7 +2196,61 @@ dialog.addEventListener("submit", (e) => {
     sync({ name });
   }
 });
+// Initial links and browser traversal wait for any in-flight save. Never
+// replay game actions or restore an old copy of the player's progress.
+let restoring = true, replaceView = false;
+function restoreView() {
+  const view = destination(location.hash, p);
+  dialog.close();
+  move = -1;
+  screen = view.screen;
+  panel = view.panel;
+  arg = view.arg;
+  inside = view.inside;
+  if (free()) {
+    if (freeQuestion?.format !== view.format || levelIndex !== view.level)
+      freeQuestion = practice(view.format, view.level);
+    levelIndex = view.level;
+  }
+}
+function navigate() {
+  restoring = true;
+  if (p && !busy && panel !== "retry") render();
+}
+window.addEventListener("popstate", navigate);
+
+function recordView() {
+  if (
+    busy ||
+    ["retry", "confirmDiscard", "confirmRemove", "together"].includes(panel)
+  )
+    return;
+  const hash = link(
+    {
+      screen,
+      inside,
+      panel,
+      arg,
+      format: freeQuestion?.format,
+      level: levelIndex,
+    },
+    p,
+  );
+  const replace =
+    restoring ||
+    replaceView ||
+    panel === "reward" ||
+    (panel === "visit" && ["won", "fed"].includes(arg.activity));
+  restoring = replaceView = false;
+  if (hash === location.hash) return;
+  const url = new URL(location.href);
+  url.hash = hash;
+  if (replace) history.replaceState(null, "", url);
+  else history.pushState(null, "", url);
+}
+
 function render() {
+  if (restoring && !busy) restoreView();
   drag = null;
   stopWalk();
   document.documentElement.lang = lang;
@@ -2352,6 +2410,7 @@ function action(s, keyboard = false) {
       return;
     case "close":
       close();
+      recordView();
       return;
     case "collect":
       close();
@@ -2723,7 +2782,7 @@ document.addEventListener("click", (e) => {
 });
 dialog.oncancel = (e) => {
   e.preventDefault();
-  if (panel !== "retry" && !busy) close();
+  if (panel !== "retry" && !busy) action("close");
 };
 document.onkeydown = (e) => {
   if (e.key === "Enter") {
