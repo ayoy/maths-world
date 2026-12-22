@@ -25,21 +25,43 @@ export function missionFormat(q, n, done) {
   return options[(done + [2, 5, 7].indexOf(n)) % options.length];
 }
 
-export function practice(format, level) {
+export function practice(format, level, previous) {
   const cap = [10, 20, 50, 100][level];
-  let a = rand(2, cap - 2),
-    b = rand(2, cap - a),
-    op = "+",
-    ans = a + b;
+  let a, b, op, ans;
   if (format === "garden") {
     const max = [3, 5, 10, 12][level];
-    a = rand(2, max);
-    b = rand(2, max);
+    // Turning a bed swaps its dimensions, so skip both orientations.
+    const options = [];
+    for (let rows = level === 0 ? 1 : 2; rows <= max; rows++) {
+      for (let cols = 2; cols <= max; cols++) {
+        if (
+          previous?.op === "×" &&
+          ((previous.a === rows && previous.b === cols) ||
+            (previous.a === cols && previous.b === rows))
+        )
+          continue;
+        options.push([rows, cols]);
+      }
+    }
+    [a, b] = pick(options);
     op = "×";
     ans = a * b;
-  } else if (format !== "pyramid" && pick([true, false])) {
-    op = "−";
-    [a, ans] = [ans, a];
+  } else {
+    op = format !== "pyramid" && pick([true, false]) ? "−" : "+";
+    a = rand(2, cap - 2);
+    b = rand(2, cap - a);
+    if (
+      previous?.op === op &&
+      previous.b === b &&
+      previous.a === (op === "+" ? a : a + b)
+    ) {
+      // Change one part without exceeding the level's cap, even at the boundary.
+      if (a > 2) a--;
+      else if (b > 2) b--;
+      else a++;
+    }
+    ans = a + b;
+    if (op === "−") [a, ans] = [ans, a];
   }
   return {
     format,

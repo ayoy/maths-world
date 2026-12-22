@@ -336,6 +336,15 @@ export function generate(p, i, mode = 0) {
   if (times) {
     a = k === "big" ? rand(11, 10 + Math.min(89, 4 + level * 9)) : k;
     b = paired && previous.b <= cap ? previous.b : rand(1, cap);
+    // A parent may restrict a table to a single possible question.
+    if (
+      cap > 1 &&
+      previous?.op === "×" &&
+      previous.a === a &&
+      previous.b === b
+    ) {
+      b = 1 + ((b - 1 + rand(1, cap - 1)) % cap);
+    }
     ans = a * b;
   } else {
     b =

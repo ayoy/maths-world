@@ -2199,7 +2199,7 @@ function answer(v) {
     busy = true;
     root.inert = true;
     celebrate(x).then(() => {
-      freeQuestion = practice(x.format, levelIndex);
+      freeQuestion = practice(x.format, levelIndex, freeQuestion);
       busy = false;
       root.inert = false;
       render();
@@ -2304,7 +2304,7 @@ function action(s, keyboard = false) {
       break;
     case "practice":
       screen = "practice";
-      freeQuestion = practice(v, levelIndex);
+      freeQuestion = practice(v, levelIndex, freeQuestion);
       break;
     case "game": {
       const result = games[x.format][0].act(x, v);
@@ -2355,7 +2355,7 @@ function action(s, keyboard = false) {
         dir = k === "ease" ? -1 : 1;
       if (free()) {
         levelIndex = Math.min(3, Math.max(0, levelIndex + dir));
-        freeQuestion = practice(x.format, levelIndex);
+        freeQuestion = practice(x.format, levelIndex, freeQuestion);
         break;
       }
       p.shift[j] = Math.max(-2, Math.min(6, p.shift[j] + dir));
